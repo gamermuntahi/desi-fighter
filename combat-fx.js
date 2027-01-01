@@ -276,6 +276,7 @@ swipe=function(o,sh,q){
    ============================================================ */
 function spawnImpact(b,f){
   if(!G || !b || !S) return;
+  const gq=GQ();
   const t0=clock();
   const byPlayer=b!==P;
   const fin=byPlayer && P && !!P.fin;
@@ -286,8 +287,10 @@ function spawnImpact(b,f){
     f:f<0?-1:1, col, byPlayer, big:fin?1.5:(byPlayer&&(P.cb||0)>=4?1.15:1),
     hurt:!byPlayer, seed:Math.random()*TAU
   });
-  if(bursts.length>26) bursts.shift();
-  const n=fin?15:byPlayer?8:5;
+  const bCap=gq<=1?12:gq<=2?18:26;
+  if(bursts.length>bCap) bursts.splice(0,bursts.length-bCap);
+  const nf=gq<=1?.45:gq<=2?.68:gq<=4?1:1.3;
+  const n=Math.max(2,Math.round((fin?15:byPlayer?8:5)*nf));
   for(let i=0;i<n;i++){
     const a=rnd(-PI,PI), sp=rnd(60,fin?430:300);
     parts.push({
@@ -308,6 +311,7 @@ hitFx=function(b,f){
 function drawBursts(now){
   cx.save();
   cx.lineCap='round';
+  const gq=GQ();
   for(let bi=bursts.length-1;bi>=0;bi--){
     const e=bursts[bi], age=(now-e.t0)/e.life;
     if(age>=1){ bursts.splice(bi,1); continue; }
@@ -333,13 +337,17 @@ function drawBursts(now){
       cx.globalAlpha=fp*.72; cx.fillStyle=g;
       cx.beginPath(); cx.arc(x,y,rad,0,TAU); cx.fill();
     }
-    /* three chromatic rings */
+    /* chromatic rings */
     cx.globalAlpha=a*.82; cx.strokeStyle=e.col; cx.lineWidth=Math.max(1,4.8*q*big);
     cx.beginPath(); cx.arc(x,y,R,0,TAU); cx.stroke();
-    cx.globalAlpha=a*.5; cx.strokeStyle=CYAN; cx.lineWidth=Math.max(.8,2.3*q);
-    cx.beginPath(); cx.arc(x-f*3.4*p, y-2.2*p, R*.82, 0, TAU); cx.stroke();
-    cx.globalAlpha=a*.45; cx.strokeStyle=e.hurt?GOLD:HOT; cx.lineWidth=Math.max(.8,1.9*q);
-    cx.beginPath(); cx.arc(x+f*3.4*p, y+2.2*p, R*.68, 0, TAU); cx.stroke();
+    if(gq>=2){
+      cx.globalAlpha=a*.5; cx.strokeStyle=CYAN; cx.lineWidth=Math.max(.8,2.3*q);
+      cx.beginPath(); cx.arc(x-f*3.4*p, y-2.2*p, R*.82, 0, TAU); cx.stroke();
+    }
+    if(gq>=3){
+      cx.globalAlpha=a*.45; cx.strokeStyle=e.hurt?GOLD:HOT; cx.lineWidth=Math.max(.8,1.9*q);
+      cx.beginPath(); cx.arc(x+f*3.4*p, y+2.2*p, R*.68, 0, TAU); cx.stroke();
+    }
     /* delayed white shock ring */
     const p2=clamp((p-.12)/.88,0,1), a2=(1-p2)*(1-p2);
     if(p2>0){
@@ -347,7 +355,7 @@ function drawBursts(now){
       cx.beginPath(); cx.arc(x,y,10+R*1.25*p2,0,TAU); cx.stroke();
     }
     /* radial star spikes */
-    const spikes=e.hurt?6:8;
+    const spikes=Math.max(3,Math.round((e.hurt?6:8)*(gq<=1?.5:gq<=2?.75:1)));
     cx.globalAlpha=a*.9; cx.strokeStyle=p<.25?'#ffffff':e.col; cx.lineWidth=Math.max(1,3.4*q*big);
     const L0=(e.hurt?20:26)+big*22, rot=e.seed+p*.4*f;
     cx.beginPath();
@@ -360,7 +368,8 @@ function drawBursts(now){
     /* directional hit shards pushing in the strike direction */
     if(e.byPlayer){
       cx.globalAlpha=a*.75; cx.fillStyle=e.col;
-      for(let i=0;i<5;i++){
+      const shards=gq<=1?2:gq<=2?3:5;
+      for(let i=0;i<shards;i++){
         const yy=y+(i-2)*13*q, xx=x+f*(R*.8+(i%2?12:0));
         cx.beginPath();
         cx.moveTo(xx,yy);
@@ -391,6 +400,8 @@ function drawBursts(now){
 
 function dustPuff(x,y,n,col,spread,size,life,dirx,diry){
   const t0=clock();
+  const gq=GQ(), nf=gq<=1?.45:gq<=2?.68:1;
+  n=Math.max(1,Math.round(n*nf));
   col=col||'rgba(216,199,174,.62)';
   for(let i=0;i<n;i++){
     const a=rnd(-PI,PI)*(spread==null?.55:spread), sp=rnd(10,58);
@@ -415,7 +426,8 @@ function stepParts(now){
     q.vx*=dr; q.vy*=dr;
     if(now-q.t0>=q.life || (q.kind==='dust' && q.y>GY+24)) parts.splice(i,1);
   }
-  if(parts.length>260) parts.splice(0,parts.length-260);
+  const pCap=GQ()<=1?90:GQ()<=2?150:GQ()<=4?260:400;
+  if(parts.length>pCap) parts.splice(0,parts.length-pCap);
 }
 
 function drawParts(now){
@@ -519,7 +531,8 @@ function sampleTrail(o){
     lastSnapT=T;
     try{
       trail.push(captureSnapshot(o));
-      if(trail.length>7) trail.shift();
+      const tCap=GQ()<=1?3:GQ()<=2?5:7;
+      if(trail.length>tCap) trail.shift();
     }catch(e){}
   }else if(trail.length && lastSnapT!==T){
     lastSnapT=T;

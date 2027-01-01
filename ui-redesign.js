@@ -566,7 +566,7 @@ function navList(cur){
     {i:'⭐',n:'Skills',f:()=>{sc='sk'}},
     {i:'💬',n:'Guide',f:()=>talk([['Dadu',hint()]],cur,hub)},
     {i:'🎮',n:'Games',f:()=>{sc='ex'}},
-    {i:'⚙️',n:'Settings',f:()=>{sc='set'}},
+    {i:'⚙️',n:'Settings',f:()=>{dSetScroll=0;sc='set'}},
     ...(DEBUG?[{i:'🛠',n:'Test',raw:1,f:()=>{S.un=A.length;S.coins+=5000;S.xp=(S.xp||0)+2000;save()}}]:[])
   ];
 }
@@ -1165,21 +1165,73 @@ function valBar(x,y,w,h,p,c1,c2){
 /*  SETTINGS                                                           */
 /* ================================================================== */
 const bossVoiceFn=()=>{vox=(vox+1)%3;S.vx=vox;save();if(vox)speak('আমি ছায়া নবাব! এই দেশের প্রতিটা ছায়া আমার!','Shadow Nawab');else try{SY&&SY.cancel()}catch(e){}};
-dSet=function(){
-  begin('Settings',()=>{rc=0;hub()});
-  const LX=30,LW=366,RX=410,RW=360;
-  function row(y,label,sub,fn,ctrl){
-    const h=34;
-    rr(LX,y,LW,h,8); cx.fillStyle='rgba(255,255,255,.035)'; cx.fill();
-    rr(LX+.5,y+.5,LW-1,h-1,7.5); cx.strokeStyle='rgba(255,255,255,.06)'; cx.lineWidth=1; cx.stroke();
-    cx.save(); cx.textAlign='left'; cx.textBaseline='alphabetic';
-    cx.font='bold 14px '+FONT; cx.fillStyle=C.text; cx.fillText(L(label),LX+14,sub?y+16:y+22);
-    if(sub){ cx.font='600 10.5px '+FONT; cx.fillStyle=C.mute; cx.fillText(L(sub),LX+14,y+29); }
-    cx.restore();
-    ui.push([LX+OX,y,LW,h,fn]);
-    if(ctrl) ctrl(y,h);
+const GFX_LABELS=['Lowest','Low','Medium','High','Cinematic'];
+let dSetScroll=0,dSetDrag=null;
+const DS_TRACK_Y=84,DS_TRACK_H=356,DS_CONTENT_BOTTOM=520,DS_MAX=Math.max(0,DS_CONTENT_BOTTOM-440);
+function dsPoint(e){const r=c.getBoundingClientRect(),k=Math.min(r.width/W,r.height/H);return[(e.clientX-r.left-(r.width-W*k)/2)/k,(e.clientY-r.top-(r.height-H*k)/2)/k]}
+function dsThumb(){const contentH=DS_CONTENT_BOTTOM-84,thumbH=Math.max(24,DS_TRACK_H*DS_TRACK_H/contentH),maxT=Math.max(1,DS_TRACK_H-thumbH);return{thumbH,maxT}}
+window.addEventListener('pointerdown',e=>{
+  if(sc!=='set')return;
+  const p=dsPoint(e),hit=(x,y)=>{for(let i=ui.length-1;i>=0;i--){const b=ui[i];if(x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3])return true}return false};
+  if(hit(p[0],p[1]))return;
+  if(p[0]>=OX+394&&p[0]<=OX+412&&p[1]>=DS_TRACK_Y&&p[1]<=DS_TRACK_Y+DS_TRACK_H){
+    dSetDrag={id:e.pointerId,mode:'bar',y0:p[1],scroll0:dSetScroll};
+    e.preventDefault();return;
   }
-  sectionCap(LX+2,84,LW-4,'Profile');
+  dSetDrag={id:e.pointerId,mode:'bg',y0:p[1],scroll0:dSetScroll};
+  e.preventDefault();
+},true);
+window.addEventListener('pointermove',e=>{
+  if(!dSetDrag||dSetDrag.id!==e.pointerId)return;
+  const p=dsPoint(e);
+  if(dSetDrag.mode=='bar'){
+    const info=dsThumb();
+    dSetScroll=Math.max(0,Math.min(DS_MAX,Math.round((p[1]-DS_TRACK_Y)/info.maxT*DS_MAX)));
+  }else dSetScroll=Math.max(0,Math.min(DS_MAX,dSetDrag.scroll0+(dSetDrag.y0-p[1])));
+});
+const dsEnd=e=>{if(dSetDrag&&dSetDrag.id===e.pointerId)dSetDrag=null};
+window.addEventListener('pointerup',dsEnd);
+window.addEventListener('pointercancel',dsEnd);
+let dSetActive=false;
+function dSetWatch(){if(sc!=='set')dSetActive=false;requestAnimationFrame(dSetWatch)}
+requestAnimationFrame(dSetWatch);
+dSet=function(){
+  if(!dSetActive)dSetScroll=0;
+  dSetActive=true;
+  begin('Settings',()=>{rc=0;dSetScroll=0;hub()});
+  dSetScroll=Math.max(0,Math.min(dSetScroll,DS_MAX));
+  const LX=30,LW=366,RX=410,RW=360;
+  cx.save(); cx.beginPath(); cx.rect(20,64,760,376); cx.clip();
+  function row(y,label,sub,fn,ctrl){
+    const h=34,yy=y-dSetScroll;
+    rr(LX,yy,LW,h,8); cx.fillStyle='rgba(255,255,255,.035)'; cx.fill();
+    rr(LX+.5,yy+.5,LW-1,h-1,7.5); cx.strokeStyle='rgba(255,255,255,.06)'; cx.lineWidth=1; cx.stroke();
+    cx.save(); cx.textAlign='left'; cx.textBaseline='alphabetic';
+    cx.font='bold 14px '+FONT; cx.fillStyle=C.text; cx.fillText(L(label),LX+14,sub?yy+16:yy+22);
+    if(sub){ cx.font='600 10.5px '+FONT; cx.fillStyle=C.mute; cx.fillText(L(sub),LX+14,yy+29); }
+    cx.restore();
+    ui.push([LX+OX,yy,LW,h,fn]);
+    if(ctrl) ctrl(yy,h);
+  }
+  function gfxRow(y){
+    const h=56,yy=y-dSetScroll;
+    rr(LX,yy,LW,h,8); cx.fillStyle='rgba(255,255,255,.035)'; cx.fill();
+    rr(LX+.5,yy+.5,LW-1,h-1,7.5); cx.strokeStyle='rgba(255,255,255,.06)'; cx.lineWidth=1; cx.stroke();
+    cx.save(); cx.textAlign='left'; cx.textBaseline='alphabetic';
+    cx.font='bold 14px '+FONT; cx.fillStyle=C.text; cx.fillText('Graphic quality',LX+14,yy+21);
+    cx.font='600 10.5px '+FONT; cx.fillStyle=C.mute; cx.fillText('Background detail + combat VFX',LX+14,yy+37);
+    cx.restore();
+    const gq=GQ(),sw=56,gap=6,mx=LX+14,my=yy+39;
+    for(let i=0;i<5;i++){
+      const x=mx+i*(sw+gap),on=i<gq;
+      rr(x,my,sw,18,5); cx.fillStyle=on?lg(0,my,0,my+18,'#ffb02e','#e7931e'):'rgba(255,255,255,.08)'; cx.fill();
+      rr(x+.5,my+.5,sw-1,17,4.5); cx.strokeStyle=on?'rgba(255,235,180,.75)':'rgba(255,255,255,.12)'; cx.lineWidth=1; cx.stroke();
+      if(on){cx.fillStyle='#22160a';cx.font='bold 11px '+FONT;cx.textAlign='center';cx.fillText(''+(i+1),x+sw/2,my+12.5);}
+      ui.push([x+OX,my,sw,18,()=>{S.gq=i+1;save()}]);
+    }
+    fitTxt(gq+' / 5',LX+LW-16,my+14,44,12,C.gold,'right',9);
+  }
+  sectionCap(LX+2,84-dSetScroll,LW-4,'Profile');
   row(95,'Name','tap to change',()=>{NMret='set';if(NMI)NMI.value=S.nm||'';sc='name'},(y,h)=>{
     cx.save(); cx.font='bold 13px '+FONT; cx.fillStyle=C.sub; cx.textAlign='right'; cx.textBaseline='alphabetic';
     let s=S.nm||'—'; while(cx.measureText(s+'  ').width>LW-170&&s.length>1) s=s.slice(0,-1);
@@ -1190,23 +1242,25 @@ dSet=function(){
     cx.save(); cx.font='bold 13px '+FONT; cx.fillStyle=C.blue; cx.textAlign='right'; cx.textBaseline='alphabetic';
     cx.fillText(LGN[S.lg||'en']+'  ›',LX+LW-14,y+22); cx.restore();
   });
-  sectionCap(LX+2,182,LW-4,'Audio & feel');
-  row(192,'Music','background music',()=>{mus=!mus;ac()},(y,h)=>switchUI(LX+LW-56,y+6,!!mus,()=>{mus=!mus;ac()}));
-  row(230,'Boss voice','how bosses speak',bossVoiceFn,(y,h)=>{
+  sectionCap(LX+2,182-dSetScroll,LW-4,'Graphics');
+  gfxRow(192);
+  sectionCap(LX+2,258-dSetScroll,LW-4,'Audio & feel');
+  row(268,'Music','background music',()=>{mus=!mus;ac()},(y,h)=>switchUI(LX+LW-56,y+6,!!mus,()=>{mus=!mus;ac()}));
+  row(306,'Boss voice','how bosses speak',bossVoiceFn,(y,h)=>{
     const bx=LX+LW-12-78,by=y+5;
     softBtn(bx,by,78,24,['Off','Monster','Human'][vox],bossVoiceFn,'neutral',12);
   });
-  row(268,'Desi music','dhol & ektara',()=>{S.dm=!S.dm;save();ac()},(y,h)=>switchUI(LX+LW-56,y+6,!!S.dm,()=>{S.dm=!S.dm;save();ac()}));
-  row(306,'Vibration','vibrate on hits',()=>{S.vb=!S.vb;save();if(S.vb)vib(60)},(y,h)=>switchUI(LX+LW-56,y+6,!!S.vb,()=>{S.vb=!S.vb;save();if(S.vb)vib(60)}));
-  row(344,'Controls','left-hand or right-hand layout',()=>{S.lh=!S.lh;save()},(y,h)=>{
+  row(344,'Desi music','dhol & ektara',()=>{S.dm=!S.dm;save();ac()},(y,h)=>switchUI(LX+LW-56,y+6,!!S.dm,()=>{S.dm=!S.dm;save();ac()}));
+  row(382,'Vibration','vibrate on hits',()=>{S.vb=!S.vb;save();if(S.vb)vib(60)},(y,h)=>switchUI(LX+LW-56,y+6,!!S.vb,()=>{S.vb=!S.vb;save();if(S.vb)vib(60)}));
+  row(420,'Controls','left-hand or right-hand layout',()=>{S.lh=!S.lh;save()},(y,h)=>{
     cx.save(); cx.font='bold 13px '+FONT; cx.fillStyle=C.sub; cx.textAlign='right'; cx.textBaseline='alphabetic';
     cx.fillText((S.lh?'Left-hand':'Right-hand')+'  ›',LX+LW-14,y+22); cx.restore();
   });
-  row(382,'Button size','touch button size',()=>{S.bz=((S.bz==null?1:S.bz)+1)%3;save()},(y,h)=>{
+  row(458,'Button size','touch button size',()=>{S.bz=((S.bz==null?1:S.bz)+1)%3;save()},(y,h)=>{
     cx.save(); cx.font='bold 13px '+FONT; cx.fillStyle=C.sub; cx.textAlign='right'; cx.textBaseline='alphabetic';
     cx.fillText(['Small','Normal','Large'][S.bz==null?1:S.bz]+'  ›',LX+LW-14,y+22); cx.restore();
   });
-  fitTxt('Tap a setting to change it. Everything saves automatically.',LX+2,428,LW,11,C.mute,'left',8.5);
+  fitTxt('Tap a setting to change it. Everything saves automatically.',LX+2,516-dSetScroll,LW,11,C.mute,'left',8.5);
 
   /* ---------------- right column ---------------- */
   sectionCap(RX+2,84,RW-4,'Controls & data');
@@ -1246,13 +1300,17 @@ dSet=function(){
   fitTxt('BOSS VOICE STATUS',RX+16,384,RW-32,9.5,C.mute,'left',8);
   fitPara(vsTxt,RX+16,392,RW-32,32,11.5,vsCol,8.5);
   cx.restore();
+  const trackX=OX+402,info=dsThumb(),ty=DS_TRACK_Y+(DS_MAX?dSetScroll/DS_MAX*info.maxT:0);
+  rr(trackX-2,DS_TRACK_Y,6,DS_TRACK_H,3); cx.fillStyle='rgba(255,255,255,.06)'; cx.fill();
+  rr(trackX-4,ty,10,info.thumbH,5); cx.fillStyle='rgba(255,176,46,.55)'; cx.fill();
+  rr(trackX-3.5,ty+.5,9,Math.max(1,info.thumbH-1),4.5); cx.strokeStyle='rgba(255,214,140,.5)'; cx.lineWidth=1; cx.stroke();
 };
 
 /* ================================================================== */
 /*  KEYBOARD CONTROLS                                                  */
 /* ================================================================== */
 dKeys=function(){
-  begin('Keyboard controls',()=>{wait=null;sc='set'});
+  begin('Keyboard controls',()=>{wait=null;dSetScroll=0;sc='set'});
   fitTxt('Click an action, then press the key you want. Esc cancels.',38,80,560,12.5,C.sub,'left',9);
   ACT.forEach((a,i)=>{
     const x=38+(i%2)*366, y=92+((i>>1)|0)*45, w=352, h=38;
@@ -2308,6 +2366,25 @@ dFightUp=function(){
 /* ================================================================== */
 /*  FIGHT OVERLAYS (pause · result · combo guide · quick chat)        */
 /* ================================================================== */
+let pauseGfx=false;
+function gfxFn(){return GFX_LABELS[Math.max(0,Math.min(4,((S.gq|0)||2)-1))]}
+function pauseGfxOverlay(){
+  cx.fillStyle='rgba(0,0,0,.72)'; cx.fillRect(0,0,W,H);
+  const w=420,h=336,x=Math.round(W/2-w/2),y=Math.round(H/2-h/2);
+  panelBox(x,y,w,h,{r:16,fill:lg(0,y,0,y+h,'rgba(20,28,46,.99)','rgba(10,15,26,.995)')});
+  fitTxt('GRAPHIC QUALITY',x+w/2,y+34,w,12,C.gold,'center',9);
+  fitTxt('Background detail and combat effects',x+w/2,y+54,w,11,C.sub,'center',8.5);
+  for(let i=0;i<5;i++){
+    const yy=y+80+i*40,on=(S.gq|0)===i+1;
+    rr(x+24,yy,w-48,34,10); cx.fillStyle=on?'rgba(255,176,46,.14)':'rgba(255,255,255,.04)'; cx.fill();
+    rr(x+24.5,yy+.5,w-49,33,9.5); cx.strokeStyle=on?'rgba(255,176,46,.6)':'rgba(255,255,255,.1)'; cx.lineWidth=1; cx.stroke();
+    fitTxt((i+1)+'  ·  '+GFX_LABELS[i],x+42,yy+23,w-100,14,on?C.text:C.sub,'left',10);
+    if(on){cx.fillStyle=C.gold;cx.font='bold 14px '+FONT;cx.textAlign='right';cx.fillText('✔',x+w-50,yy+24);}
+    ui.push([x+24,yy,w-48,34,()=>{S.gq=i+1;save();pauseGfx=false}]);
+  }
+  btn(x+w/2-70,y+h-52,140,36,'Back',()=>{pauseGfx=false},'neutral',14);
+}
+
 function pauseOverlay(){
   ui.length=0;
   const g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0a101d'); g.addColorStop(1,'#05080f');
@@ -2317,7 +2394,7 @@ function pauseOverlay(){
   cx.save(); cx.globalAlpha=.035; cx.strokeStyle='#fff'; cx.lineWidth=2;
   for(let i=-450;i<W;i+=40){ cx.beginPath(); cx.moveTo(i,H); cx.lineTo(i+450,0); cx.stroke(); }
   cx.restore();
-  const pw=340, ph=342, px=Math.round(W/2-pw/2), py=54;
+  const pw=340, ph=396, px=Math.round(W/2-pw/2), py=44;
   panelBox(px,py,pw,ph,{r:16,fill:lg(0,py,0,py+ph,'rgba(20,28,46,.99)','rgba(10,15,26,.995)')});
   rr(W/2-22,py,44,4,2); cx.fillStyle=C.gold; cx.fill();
   /* pause mark */
@@ -2327,10 +2404,12 @@ function pauseOverlay(){
   rr(W/2+2.5,py+40,6.5,20,2); cx.fill();
   fitTxt('PAUSED',W/2,py+104,280,25,C.text,'center',17);
   fitTxt('Take a breath — the fight waits for you.',W/2,py+125,290,11.5,C.sub,'center',8.5);
-  btn(px+42,py+146,pw-84,44,'Resume',()=>{G.pz=0},'green',17);
-  btn(px+42,py+198,pw-84,40,'Controls & Guide',()=>{G.cl=4},'neutral',15);
+  btn(px+42,py+146,pw-84,44,'Resume',()=>{G.pz=0;pauseGfx=false},'green',17);
+  btn(px+42,py+198,pw-84,40,'Controls & Guide',()=>{G.cl=4;pauseGfx=false},'neutral',15);
   btn(px+42,py+246,pw-84,40,'Music: '+(mus?'ON':'OFF'),()=>{mus=!mus;ac()},'neutral',15);
-  btn(px+42,py+294,pw-84,40,'Quit to Home',hub,'red',15);
+  btn(px+42,py+294,pw-84,40,'Graphics: '+gfxFn(),()=>{pauseGfx=true},'neutral',15);
+  btn(px+42,py+340,pw-84,40,'Quit to Home',()=>{pauseGfx=false;hub()},'red',15);
+  if(pauseGfx)pauseGfxOverlay();
 }
 
 function resultOverlay(){
