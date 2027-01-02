@@ -106,7 +106,8 @@ function slashArc(o,sh,q,t){
   if(o.fin) variant=prev==='p'?2:(prev==='k'?1:0);
 
   const sw=smooth(clamp((t-.08)/.34,0,1));
-  const fade=clamp(q*1.3,0,1)*(t>.86?(1-t)/.14:1);
+  const gq=GQ();
+  const fade=clamp(q*1.3,0,1)*(t>.86?(1-t)/.14:1)*gqAmp();
   if(fade<=.01) return;
   const gold=!!o.fin;
   const col=gold?'#ffbe2e':comboColor(o);
@@ -130,14 +131,14 @@ function slashArc(o,sh,q,t){
   /* trailing secondary arc, slightly delayed and thinner */
   const sw2=smooth(clamp((t-.12)/.36,0,1));
   const head2=lerp(a0,a1,sw2), tail2=lerp(a0,a1,Math.max(0,sw2-.5));
-  if(sw2>.05) crescent(X,Y,r+ (variant===2?14:12),tail2,head2,thick*.42,col2,fade*.55,10);
+  if(gq>=2 && sw2>.05) crescent(X,Y,r+ (variant===2?14:12),tail2,head2,thick*.42,col2,fade*.55,10);
   /* reversed back-swing echo on horizontal sweeps */
-  if(variant===2){
+  if(variant===2 && gq>=2){
     const sw3=smooth(clamp((t-.16)/.32,0,1));
     if(sw3>.05) crescent(X,Y,r-16,lerp(a1,a0,Math.max(0,sw3-.55)),lerp(a1,a0,sw3),thick*.34,col2,fade*.38,8);
   }
   /* wind-blade line behind the sweep */
-  if(variant===2||variant===3){
+  if((variant===2||variant===3) && gq>=2){
     cx.save(); cx.globalCompositeOperation='lighter'; cx.lineCap='round';
     cx.strokeStyle=col2; cx.globalAlpha=fade*.55; cx.lineWidth=2.2;
     const x0=X+16, x1=X+(variant===2?104:96)*sw;
@@ -145,11 +146,11 @@ function slashArc(o,sh,q,t){
     cx.restore();
   }
   /* tip ticks at the arc head */
-  if(sw>.5){
+  if(gq>=2 && sw>.5){
     arcTicks(X,Y,r+thick*.16,head,fade*clamp((sw-.5)/.3,0,1),col,gold?4:3,gold?20:15);
   }
   /* golden finisher: second chromatic crescent + spark ring at the head */
-  if(gold){
+  if(gold && gq>=2){
     const hx=X+Math.cos(head)*r, hy=Y+Math.sin(head)*r;
     const pk=clamp((t-.36)/.4,0,1), pa=Math.sin(PI*pk)*fade;
     cx.save(); cx.globalCompositeOperation='lighter';
@@ -175,7 +176,8 @@ function kickArc(o,sh,q,t){
   const high=variant==='high'||fin, air=variant==='air'||o.ak==='a'||(o.y||0)>0;
   /* small timing differences make the leg arc feel snappier than the weapon arc */
   const sw=smooth(clamp((t-.1)/.28,0,1));
-  const fade=clamp(q*1.35,0,1)*(t>.88?(1-t)/.12:1);
+  const gq=GQ();
+  const fade=clamp(q*1.35,0,1)*(t>.88?(1-t)/.12:1)*gqAmp();
   if(fade<=.01) return;
   const col=fin?'#ffbe2e':(variant==='mid'?GOLD:(high||air?HOT:GOLD));
   const col2=fin?CYAN:ICE;
@@ -186,15 +188,15 @@ function kickArc(o,sh,q,t){
   const head=lerp(a0,a1,sw), tail=lerp(a0,a1,Math.max(0,sw-.64));
   crescent(X,Y,r,tail,head,thick,col,fade,16);
   const sw2=smooth(clamp((t-.14)/.3,0,1));
-  if(sw2>.05){
+  if(gq>=2 && sw2>.05){
     crescent(X,Y,r+11,lerp(a0,a1,Math.max(0,sw2-.5)),lerp(a0,a1,sw2),thick*.4,col2,fade*.55,9);
   }
   /* sharp foot-edge slash mark at the head */
-  if(sw>.55){
+  if(gq>=2 && sw>.55){
     arcTicks(X,Y,r+thick*.2,head,fade*clamp((sw-.55)/.3,0,1),col,fin?4:3,fin?19:14);
   }
   /* high kicks / finishers get an outer shock crescent */
-  if(fin||high||air){
+  if(gq>=2 && (fin||high||air)){
     const sw3=smooth(clamp((t-.2)/.34,0,1));
     if(sw3>.05&&(fin||air)){
       crescent(X,Y,r+22,lerp(a0,a1,Math.max(0,sw3-.45)),lerp(a0,a1,sw3),10,col2,fade*.5,8);
@@ -212,6 +214,7 @@ function punchFx(o,sh,q,t){
   const col=fin?HOT:comb;
   const col2=fin?CYAN:ICE;
   const sw=smooth(clamp((t-.1)/.24,0,1));
+  const gq=GQ();
   const fade=clamp(q*1.25,0,1);
   const hx=hand.x, hy=hand.y;
 
@@ -220,7 +223,8 @@ function punchFx(o,sh,q,t){
   cx.lineCap='round';
   /* air streaks trailing behind the fist */
   const len=(fin?44:32)*(0.35+0.65*sw);
-  for(let i=0;i<4;i++){
+  const streaks=gq<=1?2:gq<=2?3:4;
+  for(let i=0;i<streaks;i++){
     const yy=hy+(i-1.5)*4.3;
     const x1=hx-4-6*(1-sw);
     const x0=x1-len*(1-i*.16);
@@ -230,7 +234,7 @@ function punchFx(o,sh,q,t){
     cx.beginPath(); cx.moveTo(x0,yy+(i-1.5)*1.3); cx.lineTo(x1,yy); cx.stroke();
   }
   /* curved hook / uppercut swoosh */
-  if(/hook|upper/.test(info.variant||'')){
+  if(gq>=2 && /hook|upper/.test(info.variant||'')){
     const up=/upper/.test(info.variant||'');
     cx.globalAlpha=fade*.55; cx.strokeStyle=col2;
     cx.lineWidth=2.4;
@@ -241,21 +245,29 @@ function punchFx(o,sh,q,t){
   }
   /* knuckle burst at full extension */
   const pk=clamp((t-.34)/.14,0,1), pk2=clamp((t-.48)/.32,0,1);
-  if(pk>0 && pk2<1){
-    const a=(1-pk2)*(0.35+0.65*pk);
-    const r0=fin?26:18;
-    cx.strokeStyle=col; cx.globalAlpha=a*.95; cx.lineWidth=fin?3:2.4;
-    cx.beginPath();
-    for(let i=0;i<8;i++){
-      const ang=i*PI/4+.22, r2=r0*(fin?2.2:1.9)*pk;
-      cx.moveTo(hx+Math.cos(ang)*r2*.35, hy+Math.sin(ang)*r2*.35);
-      cx.lineTo(hx+Math.cos(ang)*r2, hy+Math.sin(ang)*r2);
+  if(pk>0 && pk2<1 && gq>=2){
+    if(gq>=3){
+      const a=(1-pk2)*(0.35+0.65*pk);
+      const r0=fin?26:18;
+      cx.strokeStyle=col; cx.globalAlpha=a*.95; cx.lineWidth=fin?3:2.4;
+      cx.beginPath();
+      for(let i=0;i<8;i++){
+        const ang=i*PI/4+.22, r2=r0*(fin?2.2:1.9)*pk;
+        cx.moveTo(hx+Math.cos(ang)*r2*.35, hy+Math.sin(ang)*r2*.35);
+        cx.lineTo(hx+Math.cos(ang)*r2, hy+Math.sin(ang)*r2);
+      }
+      cx.stroke();
+      cx.strokeStyle=col2; cx.globalAlpha=a*.65; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(hx,hy,5+(fin?30:20)*pk,0,TAU); cx.stroke();
+      cx.fillStyle='#fff'; cx.globalAlpha=a;
+      cx.beginPath(); cx.arc(hx,hy,2+(fin?6.5:4.5)*pk,0,TAU); cx.fill();
+    }else{
+      const a=(1-pk2)*(0.35+0.65*pk);
+      cx.strokeStyle=col; cx.globalAlpha=a*.8; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(hx,hy,5+(fin?30:20)*pk,0,TAU); cx.stroke();
+      cx.fillStyle='#fff'; cx.globalAlpha=a*.9;
+      cx.beginPath(); cx.arc(hx,hy,2+(fin?6.5:4.5)*pk,0,TAU); cx.fill();
     }
-    cx.stroke();
-    cx.strokeStyle=col2; cx.globalAlpha=a*.65; cx.lineWidth=2;
-    cx.beginPath(); cx.arc(hx,hy,5+(fin?30:20)*pk,0,TAU); cx.stroke();
-    cx.fillStyle='#fff'; cx.globalAlpha=a;
-    cx.beginPath(); cx.arc(hx,hy,2+(fin?6.5:4.5)*pk,0,TAU); cx.fill();
   }
   cx.restore();
 }
